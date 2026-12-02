@@ -7,11 +7,11 @@ Shared C++20 DSP library and directory scaffold for a mixing suite that is not b
 | Item | State in this tree |
 | --- | --- |
 | DSP sources | Present. Eight translation units under `core/` and `dsp/`. |
-| Static library `phantom_dsp` | Declared in `CMakeLists.txt`. The CMake generate step fails before it is built. |
-| Tests | `tests/TestMain.cpp` and `tests/TestRunner.h` only. The six test sources CMake lists are missing, so `ctest` never runs. |
+| Static library `phantom_dsp` | Declared in `CMakeLists.txt`. Built by the commands in [Build](#build). |
+| Tests | `tests/TestMain.cpp`, `tests/TestRunner.h`, and six unit sources under `tests/unit/`. `ctest` runs `phantom_dsp_tests`. |
 | Plugins, UI, presets, hosts | Directories with `.gitkeep` files. |
-| JUCE and other third-party SDKs | Empty placeholder directories. No `.gitmodules`. |
-| CI | No `.github` workflows. |
+| JUCE and other third-party SDKs | Empty placeholder directories. No `.gitmodules`. CMake does not fetch JUCE. |
+| CI | `.github/workflows/ci.yml`. Pull requests build and test on Linux. |
 | License | `LICENSE` is a zero-byte file. It states no terms. |
 | Changelog | `CHANGELOG.md` is empty. |
 
@@ -21,14 +21,14 @@ C++/JUCE paths in this checkout:
 
 | Path | What is here |
 | --- | --- |
-| `CMakeLists.txt` | Project `PhantomMixSuiteDSP`. Declares static library `phantom_dsp`. Generate fails; see [Build](#build). |
+| `CMakeLists.txt` | Project `PhantomMixSuiteDSP`. Declares static library `phantom_dsp` and the `phantom_dsp_tests` executable. |
 | `core/` | Calibration, metering, oversampling, and the audio and processing headers. |
 | `dsp/` | Analog, detector, biquad, gain-computer, and nonlinear sources. |
 | `juce/` | Empty `shared/`, `app-config/`, and `wrappers/`. CMake does not add JUCE. |
 | `plugins/` | Eight product directories. Each holds only `.gitkeep` files. |
 | `standalone/` | Placeholder `phantom-suite-host/`, `dsp-lab/`, and `preset-auditioner/`. |
 | `ui/` | Placeholder components, layouts, and themes. |
-| `tests/` | `tests/TestMain.cpp` and `tests/TestRunner.h`. The unit sources CMake lists are missing. |
+| `tests/` | `tests/TestMain.cpp`, `tests/TestRunner.h`, and the six unit sources listed in `CMakeLists.txt`. |
 | `docs/` | Architecture notes and the FET plugin brief. `docs/validation/measurement-protocol.md` is empty. |
 
 Other top-level directories are described in [What is only a slot](#what-is-only-a-slot) and [Architecture](#architecture).
@@ -116,43 +116,21 @@ Do not commit credentials. This tree has no env example to copy.
 
 ## Build
 
-`docs/architecture/shared-dsp-foundation.md` asks for this sequence. It does not succeed here.
+`docs/architecture/shared-dsp-foundation.md` asks for this sequence. It configures, builds `phantom_dsp` and `phantom_dsp_tests`, and runs the test.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-ctest --test-dir build
+ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
-CMake configures, then generate fails:
-
-```text
-CMake Error at CMakeLists.txt:30 (add_executable):
-  Cannot find source file:
-
-    tests/unit/AnalogPrimitivesTests.cpp
-```
-
-`add_executable(phantom_dsp_tests ...)` lists six files that are not in the repository:
-
-- `tests/unit/AnalogPrimitivesTests.cpp`
-- `tests/unit/CalibrationTests.cpp`
-- `tests/unit/DetectorTests.cpp`
-- `tests/unit/GainComputerTests.cpp`
-- `tests/unit/NonlinearTests.cpp`
-- `tests/unit/OversamplingTests.cpp`
-
-`tests/TestMain.cpp` calls `runAnalogPrimitivesTests`, `runCalibrationTests`, `runDetectorTests`, `runGainComputerTests`, `runNonlinearTests`, and `runOversamplingTests` in namespace `phantom::testing`. Those functions are not defined in the tree. `tests/TestRunner.h` provides `PHANTOM_EXPECT_TRUE` and `PHANTOM_EXPECT_NEAR`.
-
-Generate stops before writing a build system, so `cmake --build build` has nothing to build and `ctest` is not reached. The static library is not emitted either.
-
-Reproduced with CMake 3.28.3 and g++ 13: generate stops on `tests/unit/AnalogPrimitivesTests.cpp`. The failure is the missing test sources. It is not a missing JUCE submodule.
+Verified with CMake 3.28.3 and g++ 13.3.0: configure finishes, the static library and `phantom_dsp_tests` link, and `ctest` reports one passing test. Use `CXX=g++` when `c++` is Clang without a working libstdc++. The project does not fetch or link JUCE. `ctest --no-tests=error` exits non-zero when no tests are discovered. CI uses that flag.
 
 ## Usage
 
-No executable, plugin binary, or command-line tool is produced.
+No plugin binary or host is produced.
 
-The intended library surface is the headers in `core/` and `dsp/`, linked as `phantom_dsp`, once a build exists. `standalone/` does not contain a program that links it. Until `CMakeLists.txt` and `tests/unit/` agree on which test files exist, the documented CMake commands do not produce that library.
+The library surface is the headers in `core/` and `dsp/`, linked as `phantom_dsp`. `standalone/` does not contain a program that links it. `phantom_dsp_tests` is the test executable from [Build](#build), not a host or a plugin.
 
 ## Architecture
 
@@ -184,9 +162,18 @@ These paths exist and are empty:
 
 ## Testing
 
-The project declares a test and cannot run it.
+`CMakeLists.txt` calls `enable_testing()` and `add_test(NAME phantom_dsp_tests COMMAND phantom_dsp_tests)`. `tests/TestMain.cpp` runs these functions from `phantom::testing`, and `tests/TestRunner.h` provides `PHANTOM_EXPECT_TRUE` and `PHANTOM_EXPECT_NEAR`:
 
-`CMakeLists.txt` calls `enable_testing()` and `add_test(NAME phantom_dsp_tests COMMAND phantom_dsp_tests)`. Generation fails on the missing sources in [Build](#build), so there is no `ctest` result and no passing suite to report.
+- `runCalibrationTests` in `tests/unit/CalibrationTests.cpp`
+- `runDetectorTests` in `tests/unit/DetectorTests.cpp`
+- `runGainComputerTests` in `tests/unit/GainComputerTests.cpp`
+- `runOversamplingTests` in `tests/unit/OversamplingTests.cpp`
+- `runNonlinearTests` in `tests/unit/NonlinearTests.cpp`
+- `runAnalogPrimitivesTests` in `tests/unit/AnalogPrimitivesTests.cpp`
+
+Linux CI runs `ctest --test-dir build -C Release --output-on-failure --no-tests=error`. A run that discovers zero tests fails. With CMake 3.28.3 and g++ 13.3.0, that command reports `phantom_dsp_tests` passed.
+
+`.github/workflows/ci.yml` calls the vendored workflow in `.github/workflows/reusable-audio-plugin.yml`. Pull requests and pushes to branches other than `main` build on `ubuntu-24.04`. `macos-15` and `windows-2025` run on a push to `main`, the Monday 07:17 UTC schedule, any tag, `workflow_dispatch`, or a pull request labeled `ci:full`. There is no plugin bundle, so CI does not run pluginval. `juce-ref` is empty because this tree does not use JUCE.
 
 Placeholder test directories (`.gitkeep` only):
 
@@ -196,8 +183,6 @@ Placeholder test directories (`.gitkeep` only):
 - `tests/regression/console-eq-curves/`
 - `tests/unit/detectors/`
 - `tests/unit/nonlinear/`
-
-No continuous-integration workflow is configured.
 
 ## Scripts
 
@@ -213,7 +198,7 @@ No setup, format, package, or release command ships with the repo.
 
 ## Contributing
 
-No `CONTRIBUTING` file, issue template, or CI check is in the repository. Directory roles are in [Repository layout](#repository-layout).
+No `CONTRIBUTING` file or issue template is in the repository. The CI summary check is `ci / gate`, from job id `ci` in `.github/workflows/ci.yml` and job name `gate` in the vendored workflow. Directory roles are in [Repository layout](#repository-layout).
 
 When DSP code changes, update `docs/architecture/shared-dsp-foundation.md` so it still matches `core/` and `dsp/`. Plugin-format support, UI, and license claims need the corresponding files in the tree.
 
