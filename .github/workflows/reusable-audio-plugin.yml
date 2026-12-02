@@ -128,7 +128,12 @@ jobs:
         if: ${{ runner.os == 'Linux' }}
         env:
           PKGS: ${{ inputs.linux-packages }}
+          DEBIAN_FRONTEND: noninteractive
         run: |
+          if [ -z "${PKGS// }" ]; then
+            echo "No extra Linux packages."
+            exit 0
+          fi
           sudo apt-get update
           # shellcheck disable=SC2086
           sudo apt-get install -y $PKGS
