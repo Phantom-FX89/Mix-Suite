@@ -173,7 +173,7 @@ These paths exist and are empty:
 
 Linux CI runs `ctest --test-dir build -C Release --output-on-failure --no-tests=error`. A run that discovers zero tests fails. With CMake 3.28.3 and g++ 13.3.0, that command reports `phantom_dsp_tests` passed.
 
-`.github/workflows/ci.yml` calls the vendored workflow in `.github/workflows/reusable-audio-plugin.yml`. Pull requests build on `ubuntu-24.04`. `macos-15` and `windows-2025` run on a push to `main`, the Monday 07:17 UTC schedule, any tag, `workflow_dispatch`, or a pull request labeled `ci:full`. There is no plugin bundle, so CI does not run pluginval. `juce-ref` is empty because this tree does not use JUCE.
+`.github/workflows/ci.yml` calls the vendored workflow in `.github/workflows/reusable-audio-plugin.yml`. Pull requests and pushes to branches other than `main` build on `ubuntu-24.04`. `macos-15` and `windows-2025` run on a push to `main`, the Monday 07:17 UTC schedule, any tag, `workflow_dispatch`, or a pull request labeled `ci:full`. There is no plugin bundle, so CI does not run pluginval. `juce-ref` is empty because this tree does not use JUCE.
 
 Placeholder test directories (`.gitkeep` only):
 
