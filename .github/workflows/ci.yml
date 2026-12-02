@@ -2,15 +2,18 @@
 # Phantom-FX89/.github does not exist yet, so `uses` points at the local file.
 # When that shared repo exists, switch `uses` to
 # Phantom-FX89/.github/.github/workflows/reusable-audio-plugin.yml@<full-sha>.
-# Cost rule: pull requests run Linux only. macOS and Windows run on push to main,
-# the weekly schedule, tags, workflow_dispatch, or a pull request labeled ci:full.
+# Cost rule: pull requests and pushes to branches other than main run Linux only.
+# macOS and Windows run on a push to main, the weekly schedule, tags,
+# workflow_dispatch, or a pull request labeled ci:full.
+# Push uses "**" so a branch push starts CI before this file is on main.
+# The reusable workflow keeps those branch pushes on the Linux list.
 name: CI
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
-    branches: [main]
+    branches: ["**"]
     tags: ["**"]
   schedule:
     - cron: "17 7 * * 1" # Mondays 07:17 UTC, default branch only

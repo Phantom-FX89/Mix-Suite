@@ -2,7 +2,8 @@
 # Phantom-FX89/.github does not exist yet; callers in this repo use this file.
 # Move them to Phantom-FX89/.github at a pinned SHA once that shared repo exists.
 # Reusable workflow: CMake audio projects, including JUCE VST3 + AU when the repo builds them.
-# Cost design: PRs build on Linux only (cheapest per minute). Windows/macOS run on main, weekly, tags, manual runs,
+# Cost design: PRs and pushes to branches other than main build on Linux only.
+# Windows/macOS run on a push to main, tags, the weekly schedule, manual runs,
 # or on a PR labeled ci:full (the full-platforms list) or run-windows / run-macos.
 # Modeled on pamplejuce (sudara/pamplejuce) but trimmed: no signing, no installer in CI.
 name: Audio plugin CI (reusable)
@@ -81,23 +82,35 @@ jobs:
       - id: plan
         env:
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           PR_PLATFORMS: ${{ inputs.pr-platforms }}
           FULL_PLATFORMS: ${{ inputs.full-platforms }}
         run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            if echo "$LABELS" | grep -q '"ci:full"'; then
-              p="$FULL_PLATFORMS"
-            else
-              p="$PR_PLATFORMS"
+          set -euo pipefail
+          full=false
+          case "$EVENT" in
+            schedule|workflow_dispatch) full=true ;;
+            push)
+              case "$REF" in
+                refs/heads/main|refs/tags/*) full=true ;;
+              esac
+              ;;
+            pull_request)
+              if echo "$LABELS" | grep -q '"ci:full"'; then full=true; fi
+              ;;
+          esac
+          if [ "$full" = true ]; then
+            p="$FULL_PLATFORMS"
+          else
+            p="$PR_PLATFORMS"
+            if [ "$EVENT" = "pull_request" ]; then
               if echo "$LABELS" | grep -q '"run-windows"'; then p="$(jq -c '. + ["windows-2025"] | unique' <<<"$p")"; fi
               if echo "$LABELS" | grep -q '"run-macos"'; then p="$(jq -c '. + ["macos-15"] | unique' <<<"$p")"; fi
             fi
-          else
-            p="$FULL_PLATFORMS"
           fi
           echo "platforms=$p" >> "$GITHUB_OUTPUT"
-          echo "building on: $p"
+          echo "building on: $p (event=$EVENT ref=$REF)"
 
   build:
     name: build (${{ matrix.os }})
